@@ -15,6 +15,9 @@ import { OBJECT_KINDS, KIND_REGISTRIES, WORLDGEN_REGISTRIES } from "./types";
 import { facets, lookup, setOperation } from "./search";
 import { trace } from "./trace";
 import { tree } from "./tree";
+import { audit } from "./audit";
+import { path } from "./path";
+import { substitutes } from "./substitutes";
 import { discover } from "./discovery";
 import { diff } from "./diff";
 import { related, inspect, compare, summarizeDiff } from "./tasks";
@@ -132,6 +135,8 @@ export class Query {
   coverage(command = "overview", options: Options = {}): Coverage {
     if (command === "use")
       return { status: "ok", domains: [], unexplained: 0, gaps: [] };
+    if (command === "substitutes")
+      return this.coverage("show", { kind: "recipe", id: options.recipe ?? options.id });
     const global = command === "overview" || command === "diff";
     const relations = [
       "references",
@@ -139,7 +144,7 @@ export class Query {
       "uses",
       "inspect",
       "compare",
-      "trace", "tree", "similar", "duplicates", "semantic-index",
+      "trace", "tree", "path", "similar", "duplicates", "semantic-index",
     ].includes(command);
     const requested =
       options.kind ??
@@ -173,6 +178,20 @@ export class Query {
         : []),
     ]);
     if (requested === "tag") domainNames.add("tag:" + options.registry);
+    // A prior batch request may already have opened the index. Count its gaps
+    // only for checks that actually inspect projected rules or evidence.
+    let auditRules = false;
+    if (command === "audit") {
+      const checks = options.checks?.split(",").map((s) => s.trim());
+      auditRules = !checks || checks.some((check) =>
+        ["missing_references", "empty_tags", "unverified_adapters"].includes(check),
+      );
+      if (checks && !auditRules && !checks.includes("capture_diagnostics")) {
+        if (checks.includes("duplicate_names")) domainNames.add("item");
+        if (checks.includes("dangling_bindings"))
+          for (const kind of ["block", "entity", "loot_table"]) domainNames.add(kind);
+      }
+    }
     let domains = this.snapshot
       .rows("capabilities")
       .filter((d) => global || !domainNames.size || domainNames.has(d.domain))
@@ -211,8 +230,8 @@ export class Query {
         (p) => !options.id || options.id.split(",").includes(p.source.id),
       );
     const unexplained =
-      relations && this.storeValue
-        ? this.storeValue.incomplete(kinds)
+      (relations || auditRules) && this.storeValue
+        ? this.storeValue.incomplete(auditRules ? undefined : kinds)
         : selected.filter(
             (p) =>
               p.unknown.length ||
@@ -702,16 +721,24 @@ export class Query {
     }
     const limit = numeric(options, "limit", 50, 1, 10000),
       bytes = numeric(options, "bytes", 65536, 2048, 16777216);
+    // Substitutions already scope coverage to one recipe. Audit may only
+    // supply name gaps, so retain the underlying domains and rule counts.
+    const override: Partial<Coverage> | undefined = extra.coverage;
+    const coverage = override?.domains && override.gaps && override.status && override.unexplained !== undefined
+      ? override as Coverage
+      : { ...this.coverage(command, options), ...override };
     const response: Response = {
       snapshot: this.snapshot.identity,
       summary: undefined,
       journal: extra.journal,
       results: [],
       pagination: { matched: results.length, returned: 0, next_cursor: null },
-      coverage: { ...this.coverage(command, options),
-        ...(extra.discovery?.semantic_fallback ? { semantic_fallback: true, setup_hint: extra.discovery.setup_hint } : {}) },
-      execution: { finished: true, truncated: false, limits: [], stops: [] },
       ...extra,
+      coverage: {
+        ...coverage,
+        ...(extra.discovery?.semantic_fallback ? { semantic_fallback: true, setup_hint: extra.discovery.setup_hint } : {}),
+      },
+      execution: { finished: true, truncated: false, limits: [], stops: [], ...extra.execution },
     };
     const updateSummary = () => {
       response.summary =
@@ -835,6 +862,15 @@ const allowedOptions = new Set([
   "parameter",
   "lang",
   "name-view",
+  "checks",
+  "from",
+  "from-kind",
+  "from-registry",
+  "to",
+  "to-kind",
+  "to-registry",
+  "recipe",
+  "slot",
   "direction",
   "level",
   "detail",
@@ -849,6 +885,7 @@ const allowedOptions = new Set([
   "right",
   "policy",
   "max-depth",
+  "max-paths",
   "max-nodes",
   "max-fanout",
   "time-ms",
@@ -866,6 +903,8 @@ const allowedOptions = new Set([
 ]);
 const numericOptions = new Set([
   "candidate-limit", "max-pairs",
+  "max-paths",
+  "slot",
   "limit",
   "bytes",
   "max-depth",
@@ -1010,6 +1049,9 @@ export function execute(
   query.beginScope();
   let results: any[];
   let extra: any = {};
+  if (["audit", "path", "substitutes"].includes(command) &&
+      !["default", "effective"].includes(options["name-view"] ?? "effective"))
+    throw new QueryError("INVALID_ARGUMENT", "--name-view must be default or effective");
   if (command === "overview") results = query.overview();
   else if (command === "find") {
     results = query.filtered(options);
@@ -1022,10 +1064,10 @@ export function execute(
   else if (["similar", "duplicates", "semantic-index"].includes(command)) {
     const analysis = discover(query, options, command as any);
     results = analysis.results; extra = analysis.extra;
-  } else if (command === "tree") {
-    const analysis = tree(query, options);
-    results = analysis.results; extra = analysis.extra;
-  }
+  } else if (command === "tree") ({ results, extra } = tree(query, options));
+  else if (command === "audit") ({ results, extra } = audit(query, options));
+  else if (command === "path") ({ results, extra } = path(query, options));
+  else if (command === "substitutes") ({ results, extra } = substitutes(query, options));
   else if (command === "references") results = query.references(options);
   else if (command === "facets") results = facets(query, options);
   else if (command === "set") results = setOperation(query, options);
@@ -1084,8 +1126,14 @@ export function runQuery(
               "facets",
               "set",
               "trace", "tree", "similar", "duplicates", "semantic-index",
+              "audit", "path", "substitutes",
               "batch",
               "diff --before <A> --after <B>",
+            ],
+            examples: [
+              "audit --checks missing_references,empty_tags --mod <namespace>",
+              "path --from <item-id> --to <item-id> --max-paths 5",
+              "substitutes --recipe <recipe-id> --slot 0",
             ],
             defaults: {
               limit: 50,
@@ -1099,6 +1147,15 @@ export function runQuery(
                 nodes: 1000,
                 fanout: 100,
                 time_ms: 1000,
+              },
+              path: {
+                from_kind: "item",
+                to_kind: "item",
+                depth: 8,
+                paths: 5,
+                nodes: 1000,
+                fanout: 100,
+                time_ms: 5000,
               },
             },
             contract: "docs/query-contract.md",

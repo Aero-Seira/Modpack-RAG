@@ -31,6 +31,8 @@ if(suite==='synthetic'){
   await step('query-content',()=>command('query-content',process.execPath,['scripts/validate-query-content.mjs',path.join(output,'content')]));
   await step('task-workflow',()=>command('task-workflow',process.execPath,['scripts/validate-workflow.mjs',path.join(output,'workflow')]));
   await step('discovery',()=>command('discovery',process.execPath,['scripts/validate-discovery.mjs',path.join(output,'discovery')]));
+  await step('v13-commands',()=>command('v13-commands',process.execPath,['scripts/validate-v13-commands.mjs',path.join(output,'v13-commands')]));
+  await step('mcp',()=>command('mcp',process.execPath,['scripts/validate-mcp.mjs',path.join(output,'mcp')]));
   await step('api-rerank',()=>command('api-rerank',process.execPath,['scripts/validate-api-rerank.mjs',path.join(output,'api-rerank')]));
   await step('api-embedding',()=>command('api-embedding',process.execPath,['scripts/validate-api-embedding.mjs',path.join(output,'api-embedding')]));
   await step('api-setup',()=>command('api-setup',process.execPath,['scripts/validate-api-setup.mjs',path.join(output,'api-setup')]));

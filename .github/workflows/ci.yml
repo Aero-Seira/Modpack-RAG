@@ -15,14 +15,14 @@ jobs:
   synthetic:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
       - uses: pnpm/action-setup@v4
         with:
           version: 9
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -30,7 +30,7 @@ jobs:
       - run: node scripts/check-environment.mjs .local/validation/ci/environment.json
       - run: pnpm --dir tools install --frozen-lockfile
       - run: node scripts/verify.mjs --suite synthetic --output .local/validation/ci/regression
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: failure()
         with:
           name: ci-diagnostics

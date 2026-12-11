@@ -2,18 +2,18 @@
 
 # Modpack-RAG
 
-Modpack-RAG exports a running Minecraft modpack to an immutable SQLite snapshot. Use the dependency-free CLI or Agent Skill offline to inspect loaded recipes, trace item sources, uses and dependencies, and compare snapshots.
+Modpack-RAG exports a running Minecraft modpack to an immutable SQLite snapshot. Use the CLI, Agent Skill or MCP server offline to inspect loaded recipes, trace item sources, uses and dependencies, and compare snapshots.
 
 | Component | Requirements |
 |---|---|
 | In-game collector | Minecraft 1.21.1, NeoForge, Java 21 |
-| Offline query CLI | Node.js ≥ 24.0.0 with built-in `node:sqlite` |
+| CLI and MCP server | Node.js ≥ 24.0.0 with built-in `node:sqlite`, no runtime npm dependencies |
 | Build from source | JDK 21 and pnpm ≥ 9.0.0 in addition to Node.js |
 
 ## Quick start
 
 1. Unpack the release archive or follow the [source build instructions](docs/operations.md).
-2. Copy `exporter/build/libs/modpack-rag-exporter-1.2.0.jar` into the instance's `mods/` directory. Load a world and run `/modpack_rag dump` with permission level 2.
+2. Copy `exporter/build/libs/modpack-rag-exporter-1.3.0.jar` into the instance's `mods/` directory. Load a world and run `/modpack_rag dump` with permission level 2.
 3. From the modpack directory, bind the published snapshot and query it. Replace `<tool-dir>` with the tool installation path.
 
    ```sh
@@ -27,6 +27,23 @@ Modpack-RAG exports a running Minecraft modpack to an immutable SQLite snapshot.
 - After a new export, run `use` again to switch to that snapshot.
 - Single-player exports include default and effective translations. For a dedicated server, copy the snapshot to a client with the mod installed and run `/modpack_rag_language <absolute-path-to-snapshot.sqlite>`.
 
+## MCP Server
+
+Add this stdio server to your MCP client's configuration. Replace both placeholders with absolute paths.
+
+```json
+{
+  "mcpServers": {
+    "modpack-rag": {
+      "command": "node",
+      "args": ["<tool-dir>/tools/scripts/mcp-server.mjs", "--workspace", "<modpack-dir>"]
+    }
+  }
+}
+```
+
+Call `modpack_overview` to check the workspace snapshot. After a new export, call `modpack_bind_snapshot` with `snapshot` set to the absolute path of `modpack-rag/latest.json`. [MCP tools and arguments](docs/query-contract.md#mcp-server)
+
 ## Common commands
 
 All item, recipe, loot, Data Map and world generation queries work offline, including relationship queries. Append a command to `node "<tool-dir>/tools/scripts/agent-query.mjs"`.
@@ -38,6 +55,9 @@ All item, recipe, loot, Data Map and world generation queries work offline, incl
 | Browse Data Maps or world generation | `find --kind data_map`, `find --kind biome` |
 | Find related items by name | `similar --text "applesauce in different forms" --profile name` |
 | Trace dependencies | `tree --id <item-id> --direction upstream` |
+| Find downstream paths between items | `path --from <item-id> --to <target-id>` |
+| List alternatives for a recipe slot | `substitutes --recipe <recipe-id> --slot 0` |
+| Run all six snapshot checks | `audit` |
 | Compare items or find duplicate candidates | `compare --id <id1>,<id2>`, `duplicates --mod <mod-id>` |
 | Compare snapshots | `diff --before <A> --after <B> --detail summary` |
 | Run multiple queries | `batch --input <request.json>` |
@@ -58,7 +78,7 @@ OpenAI-compatible services can use a separate reranker. DashScope enables rerank
 | Guide | Contents |
 |---|---|
 | [Operations](docs/operations.md) | Build, install, capture and query |
-| [Snapshot contract](docs/snapshot-contract.md) and [query contract](docs/query-contract.md) | Data model, evidence and CLI results |
+| [Snapshot contract](docs/snapshot-contract.md) and [query contract](docs/query-contract.md) | Data model, evidence and CLI/MCP results |
 | [Design](docs/design.md) and [handoff](docs/HANDOFF.md) | Implementation, verification and limits |
 | [Acceptance](docs/acceptance.md) and [content validation](docs/agent-validation.md) | Test suites and modpack investigations |
 

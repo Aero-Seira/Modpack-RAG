@@ -19,7 +19,7 @@ cd ..
 node scripts/run-gradle.mjs exporter build
 ```
 
-交付包包含 `1.2.0` 采集器 JAR、已编译查询内核、项目 skill、契约和活跃模块源码，附 `delivery.json` 与 `checksums.json`。解包后离线查询只需 Node.js。跨译名检索可配置嵌入与可选重排。见[API 配置说明](../tools/semantic/README.md)。
+交付包包含 `1.3.0` 采集器 JAR、已编译查询内核、CLI 与 MCP 入口、项目 skill、契约和活跃模块源码，附 `delivery.json` 与 `checksums.json`。解包后离线查询只需 Node.js。跨译名检索可配置嵌入与可选重排。见[API 配置说明](../tools/semantic/README.md)。
 
 ### 在整合包工作区使用 Agent skill
 
@@ -37,6 +37,14 @@ node scripts/install-agent-skill.mjs --update
 - 默认位置为 `~/.agents/skills/modpack-rag-query`，Windows 同样使用用户主目录。安装器记录工具与 Node 的绝对路径。更新仅作用于脚本安装的同名 skill，输出 JSON 给出备份路径。
 - 在整合包目录开启新会话，使用 `$modpack-rag-query` 并绑定快照。`scripts/query.mjs` 保留当前工作目录，相对快照、缓存和导出路径都以整合包为基准。
 - 用 `--print-tool-root` 查看绑定，用 `--tool-root <工具目录>` 或 `MODPACK_RAG_HOME` 临时指定工具位置。保留工具目录及已编译查询内核。参考资料随 skill 安装，契约从工具目录读取。
+
+### 在 MCP 客户端连接工作区
+
+1. 将[服务器配置](../README.zh-CN.md#mcp-server)加入客户端。用绝对路径指定工具目录和整合包工作区。客户端找不到 `node` 时，将 `command` 改为 Node.js 可执行文件的绝对路径。
+2. 由客户端通过 stdio 启动 `tools/scripts/mcp-server.mjs`，调用 `modpack_overview` 核对快照 UUID 和 SHA-256。首次查询可自动绑定工作区的 `modpack-rag/latest.json`。
+3. 切换快照时，用 `modpack_bind_snapshot` 的 `snapshot` 参数传入新快照入口的绝对路径。若只想临时查询另一份快照，直接在查询工具中传入 `snapshot`。启动参数 `--snapshot` 会优先于工作区绑定，需跟随绑定时请省略它。
+
+工具清单、参数和错误处理见[查询契约](query-contract.md#mcp-server)。
 
 ## 2. 运行合成闭环
 
@@ -58,7 +66,7 @@ node scripts/verify.mjs --suite synthetic --output .local/validation/<新目录>
 
 ## 3. 在游戏中采集
 
-1. 将 `exporter/build/libs/modpack-rag-exporter-1.2.0.jar` 复制到实例的 `mods/`，加载世界，以至少 2 级权限执行 `/modpack_rag dump`。
+1. 将 `exporter/build/libs/modpack-rag-exporter-1.3.0.jar` 复制到实例的 `mods/`，加载世界，以至少 2 级权限执行 `/modpack_rag dump`。
 2. 完成消息给出快照路径和总耗时。在服务端工作目录的 `modpack-rag/` 下保留整个 `snapshots/<UUID>/`，分阶段计时见其中的 `timings.json`。`latest.json` 指向最近成功发布的快照，旧快照仍可用。
 3. 修改 worldgen 数据包后，重新打开世界或重启服务端，再执行 `/modpack_rag dump`。`/reload` 不重载这些注册表。采集范围见[世界生成定义与有效设置](snapshot-contract.md#worldgen-定义与有效设置)。
 
@@ -78,6 +86,18 @@ node <工具目录>/tools/scripts/agent-query.mjs uses --id minecraft:iron_ingot
 node <工具目录>/tools/scripts/agent-query.mjs compare --id minecraft:iron_ingot,minecraft:copper_ingot
 node <工具目录>/tools/scripts/agent-query.mjs find --kind item --component minecraft:food
 ```
+
+### 检查快照、追踪路径与核对槽位
+
+在已绑定的工作区执行。以下示例使用原版 ID，整合包修改过配方时先用 `sources` 确认完整配方 ID。
+
+```sh
+node "<工具目录>/tools/scripts/agent-query.mjs" audit --checks missing_references,empty_tags
+node "<工具目录>/tools/scripts/agent-query.mjs" path --from minecraft:raw_iron --to minecraft:iron_ingot
+node "<工具目录>/tools/scripts/agent-query.mjs" substitutes --recipe minecraft:iron_ingot_from_smelting_raw_iron --slot 0
+```
+
+`audit` 省略 `--checks` 时执行全部六项检查。`path` 只追踪已解释的下游关系，需另查其他原料和加工条件。`substitutes` 省略 `--slot` 时列出各槽位的候选，结合 `match_status` 与 `conditions` 判断哪些还需在游戏中核对。
 
 ### 显式指定快照
 
@@ -190,7 +210,7 @@ node scripts/package.mjs --output .local/releases/<新目录>
 
   示例应返回 `status: passed`。重复运行换新目录。
 
-- [ ] **采集 A。** 把 `exporter/build/libs/modpack-rag-exporter-1.2.0.jar` 放入实例 `mods/`，进入单人世界执行 `/modpack_rag dump`，确认快照目录、`latest.json` 与 `timings.json`。
+- [ ] **采集 A。** 把 `exporter/build/libs/modpack-rag-exporter-1.3.0.jar` 放入实例 `mods/`，进入单人世界执行 `/modpack_rag dump`，确认快照目录、`latest.json` 与 `timings.json`。
 
 - [ ] **查询 A。**
 

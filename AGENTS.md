@@ -7,7 +7,7 @@
 ## 协作约定
 
 - 规划 Agent 负责方案设计、任务拆分、变更审查与验收。
-- 除非用户另有明确指示，代码、脚本与文档实施默认调度工作区内的本地 Codex（`codex exec -m gpt-6.2-astra`）执行。
+- 除非用户另有明确指示，代码、脚本与文档实施默认调度工作区内的本地 Codex（`codex exec -m gpt-6.3-astra -c model_reasoning_effort="high"`）执行。
 
 ## 项目方向
 

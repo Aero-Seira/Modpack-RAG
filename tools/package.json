@@ -2,7 +2,7 @@
   "license": "GPL-3.0-only",
   "name": "@modpack-rag/tools",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.3.0",
   "description": "Offline runtime snapshot queries",
   "scripts": {
     "build": "pnpm --filter @modpack-rag/snapshot build",

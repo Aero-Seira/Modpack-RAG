@@ -10,6 +10,39 @@
 - `--supplement <文件>` 选择语言补充，默认查找快照同目录的 `supplement.json`，按快照哈希校验。
 - 缓存与账本默认存入绑定工作区的 `.modpack-rag/`。显式查询快照且没有绑定时使用系统临时目录，可用 `--cache-dir` 和 `--journal` 分别指定位置。
 
+## MCP Server
+
+`node tools/scripts/mcp-server.mjs` 通过 stdio 收发 JSON-RPC 2.0，每行一条消息。标准输出只承载协议消息，诊断写入标准错误。[客户端配置](../README.zh-CN.md#mcp-server)
+
+- `initialize` 返回服务名 `modpack-rag`、版本 `1.3.0` 和 `tools` 能力。支持 `2025-06-18`、`2025-03-26`、`2024-11-05`，客户端请求其他版本时返回 `2025-03-26`。通知无响应，`ping` 返回 `{}`。
+- 启动参数可设 `--workspace`、`--snapshot`、`--supplement`、`--semantic-config`、`--cache-dir`、`--journal`、`--lang` 和 `--name-view`。单次调用的同名参数优先。参数使用下划线，如 `name_view`、`max_paths`。用 `tools/list` 读取各工具的 `inputSchema`，只传声明的字段。
+- `tools/call` 在 `result.structuredContent` 返回下文的查询对象，`result.content[0].text` 为同一对象的 JSON 文本。查询失败时 `result.isError=true`，读取 `structuredContent.error.code` 和 `message`。
+- 协议错误使用 JSON-RPC 顶层 `error`。解析失败为 `-32700`，无效请求为 `-32600`，未知方法为 `-32601`，未知工具或参数类型错误为 `-32602`。
+
+### 工具与命令
+
+共 17 个工具。除 `modpack_bind_snapshot` 对应 `use` 外，去掉 `modpack_` 前缀即为 CLI 命令名。
+
+| 用途 | 工具 | 关键参数 |
+|---|---|---|
+| 绑定与概览 | `modpack_bind_snapshot`、`modpack_overview` | 绑定时必传 `snapshot`，概览可直接读取工作区绑定 |
+| 筛选与详情 | `modpack_find`、`modpack_show`、`modpack_inspect` | `find` 可按 `text` 筛选，`show` 必传 `kind` 和 `id`，`inspect` 必传 `id` |
+| 来源与用途 | `modpack_sources`、`modpack_uses` | 必传 `id`，用 `detail` 选择详情 |
+| 召回与比较 | `modpack_similar`、`modpack_compare`、`modpack_duplicates` | 召回传 `text` 或 `id`，比较用 `ids` 传字符串数组或逗号分隔的 ID，查重可限制 `max_pairs` |
+| 依赖与路径 | `modpack_tree`、`modpack_path` | 关系树传 `id`，下游路径传 `from`、`to` |
+| 槽位替代 | `modpack_substitutes` | 必传 `recipe`，可用整数 `slot` 选择槽位 |
+| 快照检查 | `modpack_audit` | `checks` 接受字符串数组或逗号分隔的检查名，省略时运行全部六项 |
+| 快照差异 | `modpack_diff` | 必传 `before` 和 `after` |
+| 引用与分面 | `modpack_references`、`modpack_facets` | 引用传 `kind`、`id`，分面传 `facet` |
+
+例如，初始化后发送以下单行请求，查找从粗铁到铁锭的下游路径。
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"modpack_path","arguments":{"from":"minecraft:raw_iron","to":"minecraft:iron_ingot","max_paths":3}}}
+```
+
+`modpack_bind_snapshot` 写入工作区绑定。其余工具标注 `readOnlyHint=true`，读取的快照保持不变，自动绑定、缓存、账本和显式导出仍可能写入本地文件。`modpack_similar` 标注 `openWorldHint=true`，启用语义服务时可能调用外部 API。
+
 ## 返回结构
 
 | 字段 | 含义 |
@@ -52,7 +85,10 @@
 | `compare` | `--kind` 默认 `item`，`--id` 至少指定两个逗号分隔的 ID。返回对象、属性差异、共同已解释用途和各自用途概览。`pairwise` 列同槽位、待核对条件、独有用途与属性差异。`--detail full` 展开 |
 | `similar` | `--id <物品ID>` 或 `--text <描述>`。`--retrieval` 可选 `auto`、`hybrid`、`lexical`、`structural`。`--profile` 可选 `balanced`、`name`、`function`、`properties`。`--candidate-limit` 指定每路候选数，可加物品范围筛选 |
 | `duplicates` | `--mod`、`--tag`、`--component` 等筛选范围，`--max-pairs` 限制比较对数。按已验证同槽位或有实质内容的相同默认组件生成候选 |
+| `audit` | 默认执行全部六项检查。`--checks` 用逗号分隔检查名，`--mod` 限定命名空间，`--lang` 和 `--name-view` 选择同名检查的译名 |
+| `substitutes` | `--recipe <配方ID>`（别名 `--id`）列出各输入槽的候选物品或流体。`--slot <非负整数>` 限定投影中的槽位编号 |
 | `tree` | `--kind` 默认 `item`。`--id`、`--direction`（`upstream`/`downstream`）、`--max-depth`、`--max-nodes`、`--max-fanout`、`--time-ms` |
+| `path` | `--from <ID> --to <ID>` 查下游路径。两端须存在，`--from-kind`、`--to-kind` 默认 `item`，标签端须指定对应的 `--from-registry` 或 `--to-registry` |
 | `semantic-index` | 按范围预建物品向量缓存。`--semantic-config <配置>` 指定配置文件 |
 | `references` | `--kind`、`--id`、`--registry`、`--direction`（`in`/`out`）、`--level`（`interpreted`/`display_candidate`/`raw_reference`/`all`）、`--detail`（`summary`/`full`/`sources`） |
 | `facets` | `--facet` 取 `mod`、`tag` 或 `type`。统计时排除自身维度的精确筛选，保留其他筛选 |
@@ -81,6 +117,21 @@ query show --kind recipe --id minecraft:bread --pointer /result
 - `--fields id,display_name.text` 选择响应或导出字段。输出键保留请求的完整点路径，完整详情入口可读其余字段。
 - `inspect` 和 `compare` 的关系概览含总数、分类数、最多十条 `preview` 和后续查询参数。`preview_truncated` 仅指预览。完整规则列表可查 `sources`/`uses`，或用 `--detail full` 配合 `--export`。
 
+### 快照检查
+
+`audit` 按下表顺序、严重程度和对象标识稳定排序，每项发现对应一条结果。顶层 `audit` 返回 `checks_run`、`scope_mod`、分页前的 `total_findings`、`counts_by_check` 与 `counts_by_severity`。未知检查名返回 `INVALID_ARGUMENT`。
+
+| 检查 | 判定与级别 |
+|---|---|
+| `missing_references` | `resolved=false` 的引用，已解释证据为 `error`，原文线索和展示候选为 `warning` |
+| `empty_tags` | 证据的目标或 `via` 引用了已确认零成员的标签，按标签报告引用来源数及样例，`warning` |
+| `duplicate_names` | 不同物品 ID 的可用非空译名完全相同，按名称列出整组 ID，`info` |
+| `capture_diagnostics` | 快照中的逐条采集诊断，`warning` |
+| `dangling_bindings` | 绑定目标未解析，`error` |
+| `unverified_adapters` | 按适配器与未核对的模组版本组合汇总规则数及样例，`info` |
+
+`--mod` 按来源对象或规则的命名空间筛选。空标签按标签 ID 筛选，同名组只要有一个 ID 命中就保留跨模组的全部成员。
+
 ### 关联与候选
 
 - **引用方向**：证据通常以规则为 `source`，引用对象为 `target`。`references --direction in` 查谁引用目标，`out` 查来源引用什么。`role` 区分 `input`、`output`、`loot`、`container` 等用途。
@@ -89,6 +140,12 @@ query show --kind recipe --id minecraft:bread --pointer /result
 - **绑定与资源**：`show` 的 `bindings` 字段来自事实库，`resolved` 表示目标存在于清单。`sources` 字段列已取得的资源来源。标签详情保留各数据包的贡献与顺序，最终成员取自运行时成员表。
 - **原文索引**：Data Map 的键为注册对象 ID，引用位置为 `/ID/@key`。物品、方块、实体、流体的组件及其他观测同样纳入原文引用索引。`sources`/`uses` 默认只附命中的映射条目，标记 `scope=matching_entries`。`show` 或 `--detail full` 可读完整映射。
 - **生产追踪**：`trace` 按已解释的 `input`/`catalyst`/`predicate` → `recipe` → `output` 扩张，按需读取当前节点的邻接证据。精确追踪排除标签候选。遍历预算见下表。
+
+**槽位替代**
+
+- `substitutes` 按槽位和候选身份逐条分页。`candidate`、`resolved`、`count`、`unit`（`item` 或 `mB`）、`via` 和 `conditions` 保留身份、数量、标签路径与条件。
+- `match_status` 中，`verified` 表示快照证据支持该槽位匹配，组件仅核对默认栈。`conditional_runtime_stack` 表示默认栈不匹配，需核对实际栈。`conditional` 表示数量或谓词等尚未确定，`unresolved` 表示候选 ID 未解析。
+- 顶层 `substitutes.evaluated_slots` 逐槽列出表达、分类计数、`opaque` 和 `evaluation_status`（`ok`、`partial`、`empty`、`unknown`）。无适配器时返回空结果、`explained=false`、`raw_expression` 和覆盖缺口。配方不存在或已解释配方缺少指定槽位时返回 `INVALID_ARGUMENT`。
 
 ### 相近、重复与关系树
 
@@ -112,18 +169,21 @@ query show --kind recipe --id minecraft:bread --pointer /result
 - `duplicates` 遍历同槽位和相同默认组件的倒排桶，属性重复依据排除普通堆叠数、稀有度、修复成本与递归空组件。每对含 `review_pair`、`reasons` 和完整差异入口。
 - `--max-pairs` 默认 10000（1–1000000）。达到 `max_pairs` 限制时提示缩小范围或增加预算。
 
-**关系树与遍历预算**
+**关系树、路径与遍历预算**
 
 - `tree` 以节点和 `links` 返回多父路径与循环分组。上游沿物品 → 生产规则 → 原料，下游反向。方块/实体与 `loot_table` 的实际绑定也进入图。
 - `recipe` 节点含全部输入槽与原料表达。标签成员用于导航，备选、交集、差集保留在原表达中。战利品分支、条件与函数保留在规则及证据中。
 - 深度单位为图边，遍历计时从索引准备完成后开始。`tree` 在停止节点附 `frontier` 和 `continue_with`，语义缺口见 `coverage`。
+- `path` 按边数从少到多返回路径，每条含 `path_index`、`edge_count`、`step_count`、`nodes` 和带证据的 `links`。物品 → 配方 → 物品算两条边、一步。起终点相同时返回一条零边路径。
+- 顶层 `path` 汇总 `reachable`、`found_paths`、`shortest_edges`、`explored_nodes` 和 `cycles_avoided`。发现额外路径时才记录 `paths` 限制。若遍历受限或语义覆盖不全，`reachable=false` 仅表示本次未找到路径，需查看 `execution.limits`、`execution.stops` 与 `coverage`。
 
-| 预算 | `trace` 默认 | `tree` 默认 | 允许范围 |
-|---|---:|---:|---:|
-| `--max-depth` | 4 | 4 | 0–100 |
-| `--max-nodes` | 1000 | 250 | 1–100000 |
-| `--max-fanout` | 100 | 100 | 1–100000 |
-| `--time-ms`（毫秒） | 1000 | 5000 | 0–60000 |
+| 预算 | `trace` 默认 | `tree` 默认 | `path` 默认 | 允许范围 |
+|---|---:|---:|---:|---|
+| `--max-depth` | 4 | 4 | 8 | `path` 为 0–32，其余为 0–100 |
+| `--max-paths` | — | — | 5 | 1–50 |
+| `--max-nodes` | 1000 | 250 | 1000 | 1–100000 |
+| `--max-fanout` | 100 | 100 | 100 | 1–100000 |
+| `--time-ms`（毫秒） | 1000 | 5000 | 5000 | 0–60000 |
 
 ### 批量
 
@@ -134,7 +194,7 @@ query show --kind recipe --id minecraft:bread --pointer /result
 ]
 ```
 
-- **类型**：`limit`、`bytes`、`max-depth`、`max-nodes`、`max-fanout`、`time-ms`、`candidate-limit`、`max-pairs` 接受 JSON 数字或数字字符串，范围同对应命令。其他选项使用字符串。
+- **类型**：`limit`、`bytes`、`max-depth`、`max-paths`、`max-nodes`、`max-fanout`、`time-ms`、`slot`、`candidate-limit`、`max-pairs` 接受 JSON 数字或数字字符串，范围同对应命令。其他选项使用字符串。
 - **上下文**：子请求共享快照、语言、缓存和模型配置。`use`、`diff`、`batch` 仅可在外层运行，快照与导出路径也放在外层。
 - **失败定位**：任一子请求无效则整批失败。错误标明从 1 起算的序号、命令与参数，如 `Batch request 2 (find): options.limit expects a number or numeric string; received array`。JSON 语法错误标明输入文件。
 - **分页与导出**：每项有独立响应与分页。子请求截断会列入顶层停止信息，顶层也可分页。`batch --input requests.json --export results.json` 导出本批响应。获取完整子结果时需调高该项的 `limit`/`bytes` 或按其游标续查。
@@ -142,10 +202,10 @@ query show --kind recipe --id minecraft:bread --pointer /result
 ## 预算与记录
 
 - **分页**：`--limit` 默认 50 条，范围 1–10000。`--bytes` 默认 65536 字节，范围 2048–16777216，包含 JSON 包装。
-- **续页**：`--cursor` 绑定快照、补充、条件及适配器/索引版本。仅返回完整条目。单条超限时返回原位置游标，提示扩大预算或导出。
+- **续页**：`--cursor` 绑定快照、补充、条件及适配器/索引版本。`audit` 和 `path` 还绑定分页前全部结果的摘要 `result_identity`。仅返回完整条目。单条超限时返回原位置游标，提示扩大预算或导出。
 - **导出**：`--export <新文件>` 写入全部已计算结果，标准输出返回回执。已达到遍历预算的追踪仍保留其停止位置。
 - **差异**：`diff` 分别比较对象、表达、观测、绑定、投影、标签成员和覆盖。采集时间等元数据单列，数组按原顺序比较。
-- **账本**：CLI 自动记录实际参数、快照、摘要、响应文件及哈希，导出时另记导出路径及哈希。直接调用内核需自行留账。有留存要求的验收检查 `recording` 状态。
+- **账本**：CLI 和 MCP 工具自动记录实际参数、快照、摘要、响应文件及哈希，导出时另记导出路径及哈希。直接调用内核需自行留账。有留存要求的验收检查 `recording` 状态。
 - **未知序列化器**：查询成功并保留完整表达。
 
 | 稳定错误码分组 | 错误码 |

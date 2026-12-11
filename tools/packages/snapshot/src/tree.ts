@@ -2,6 +2,56 @@ import { Query, Options, numeric, ref } from "./query";
 import type { Ref, Evidence } from "./types";
 import { canonical, hash, key, parseJson, QueryError } from "./common";
 
+export function graphEdges(query: Query, identity: Ref, direction: string) {
+  const rule = ["recipe", "loot_table"].includes(identity.kind);
+  const evidence = query.edges([identity], rule ? "out" : "in", "interpreted");
+  const grouped = new Map<string, { target: Ref; evidence: Evidence[] }>();
+  for (const e of evidence) {
+    if (!e.resolved || !["recipe", "loot_table"].includes(e.source.kind)) continue;
+    const output = ["output", "loot"].includes(e.role) && (e.count === null || e.count > 0);
+    const input = ["input", "catalyst", "container"].includes(e.role);
+    const take = direction === "upstream" ? (rule ? input : output) : (rule ? output : input);
+    if (!take) continue;
+    const target = rule ? e.target : e.source;
+    // Store expanded members for navigation; the tag expression remains on the recipe node.
+    if (target.kind === "tag") continue;
+    const k = key(target), group = grouped.get(k) ?? { target, evidence: [] };
+    group.evidence.push(e); grouped.set(k, group);
+  }
+  const bindings = direction === "upstream" && identity.kind === "loot_table"
+    ? query.snapshot.db.prepare("SELECT * FROM bindings WHERE target_kind='loot_table' AND target_id=? AND resolved=1 ORDER BY kind,source_id").all(identity.id)
+    : direction === "downstream" && ["block", "entity"].includes(identity.kind)
+      ? query.snapshot.db.prepare("SELECT * FROM bindings WHERE kind=? AND source_id=? AND target_kind='loot_table' AND resolved=1 ORDER BY target_id").all(identity.kind, identity.id)
+      : [];
+  for (const binding of bindings) {
+    const source: Ref = { kind: binding.kind, id: binding.source_id };
+    const target: Ref = { kind: "loot_table", id: binding.target_id };
+    const adjacent = direction === "upstream" ? source : target;
+    const details = parseJson(binding.evidence_json);
+    const edge: Evidence = { source, target, level: "interpreted", role: "loot_table_binding", slot: null, branch: "", pointer: "",
+      api: details?.api, count: null, unit: null, conditions: [], functions: [], via: [], resolved: true, adapter: "runtime_binding" };
+    grouped.set(key(adjacent), { target: adjacent, evidence: [edge] });
+  }
+  return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, "en")).map(([, e]) => e);
+}
+
+export function graphNode(query: Query, identity: Ref, options: Options) {
+  const { kind, id } = identity;
+  const object = query.snapshot.objects({ kind, id })[0];
+  const node = { ref: identity, display_name: object ? query.name(object, options.lang, options["name-view"]) : null };
+  if (kind !== "recipe" && kind !== "loot_table") return node;
+  const projection = query.projection(identity);
+  const rule = projection ? { adapter: projection.adapter, inputs: projection.inputs, outputs: projection.outputs,
+    parameters: projection.parameters, input_status: projection.input_status, output_status: projection.output_status,
+    unknown: projection.unknown, input_combination: kind === "recipe" ? "all_slots" : "loot_expression",
+    slot_combination: "ingredient_expression" } : null;
+  return {
+    ...node, rule, details_query: { command: "show", options: { kind, id } },
+    ...(kind === "loot_table" ? { bindings: query.snapshot.db.prepare(
+      "SELECT * FROM bindings WHERE target_kind='loot_table' AND target_id=? ORDER BY kind,source_id").all(id) } : {}),
+  };
+}
+
 /** A graph of rule applications. Node visitation never removes a second connecting edge. */
 export function tree(query: Query, options: Options): any {
   const direction = options.direction ?? "upstream";
@@ -38,36 +88,7 @@ export function tree(query: Query, options: Options): any {
       for (const pending of queue.slice(i)) stop(pending, "time");
       break;
     }
-    const rule = ["recipe", "loot_table"].includes(node.ref.kind);
-    const evidence = query.edges([node.ref], rule ? "out" : "in", "interpreted");
-    const grouped = new Map<string, { target: Ref; evidence: Evidence[] }>();
-    for (const e of evidence) {
-      if (!e.resolved || !["recipe", "loot_table"].includes(e.source.kind)) continue;
-      const output = ["output", "loot"].includes(e.role) && (e.count === null || e.count > 0);
-      const input = ["input", "catalyst", "container"].includes(e.role);
-      const take = direction === "upstream" ? (rule ? input : output) : (rule ? output : input);
-      if (!take) continue;
-      const target = rule ? e.target : e.source;
-      // Store expanded members for navigation; the tag expression remains on the recipe node.
-      if (target.kind === "tag") continue;
-      const k = key(target), group = grouped.get(k) ?? { target, evidence: [] };
-      group.evidence.push(e); grouped.set(k, group);
-    }
-    const bindings = direction === "upstream" && node.ref.kind === "loot_table"
-      ? query.snapshot.db.prepare("SELECT * FROM bindings WHERE target_kind='loot_table' AND target_id=? AND resolved=1 ORDER BY kind,source_id").all(node.ref.id)
-      : direction === "downstream" && ["block", "entity"].includes(node.ref.kind)
-        ? query.snapshot.db.prepare("SELECT * FROM bindings WHERE kind=? AND source_id=? AND target_kind='loot_table' AND resolved=1 ORDER BY target_id").all(node.ref.kind, node.ref.id)
-        : [];
-    for (const binding of bindings) {
-      const source: Ref = { kind: binding.kind, id: binding.source_id };
-      const target: Ref = { kind: "loot_table", id: binding.target_id };
-      const adjacent = direction === "upstream" ? source : target;
-      const details = parseJson(binding.evidence_json);
-      const edge: Evidence = { source, target, level: "interpreted", role: "loot_table_binding", slot: null, branch: "", pointer: "",
-        api: details?.api, count: null, unit: null, conditions: [], functions: [], via: [], resolved: true, adapter: "runtime_binding" };
-      grouped.set(key(adjacent), { target: adjacent, evidence: [edge] });
-    }
-    const edges = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, "en")).map(([, e]) => e);
+    const edges = graphEdges(query, node.ref, direction);
     if (node.depth >= maxDepth) { if (edges.length) stop(node, "depth"); continue; }
     for (let j = 0; j < edges.length; j++) {
       const edge = edges[j];
@@ -109,20 +130,7 @@ export function tree(query: Query, options: Options): any {
       for (const member of members) nodes.get(member).cycle_group = group;
     }
   }
-  for (const node of nodes.values()) {
-    const object = query.snapshot.objects({ kind: node.ref.kind, id: node.ref.id })[0];
-    node.display_name = object ? query.name(object, options.lang, options["name-view"]) : null;
-    if (["recipe", "loot_table"].includes(node.ref.kind)) {
-      const projection = query.projection(node.ref);
-      node.rule = projection ? { adapter: projection.adapter, inputs: projection.inputs, outputs: projection.outputs,
-        parameters: projection.parameters, input_status: projection.input_status, output_status: projection.output_status,
-        unknown: projection.unknown, input_combination: node.ref.kind === "recipe" ? "all_slots" : "loot_expression",
-        slot_combination: "ingredient_expression" } : null;
-      node.details_query = { command: "show", options: { kind: node.ref.kind, id: node.ref.id } };
-      if (node.ref.kind === "loot_table") node.bindings = query.snapshot.db.prepare(
-        "SELECT * FROM bindings WHERE target_kind='loot_table' AND target_id=? ORDER BY kind,source_id").all(node.ref.id);
-    }
-  }
+  for (const node of nodes.values()) Object.assign(node, graphNode(query, node.ref, options));
   const results = [...nodes.values()];
   return { results, extra: {
     graph: { roots: [seed], direction, node_count: nodes.size,

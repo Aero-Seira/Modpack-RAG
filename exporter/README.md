@@ -11,7 +11,7 @@ node scripts/run-gradle.mjs exporter build
 node scripts/check-snapshot-contract.mjs
 ```
 
-首次构建会下载 Gradle 8.10.2、ModDevGradle 2.0.141 和 SQLite JDBC 3.53.2.0 等依赖。产物为 `exporter/build/libs/modpack-rag-exporter-1.2.0.jar`，内含 JDBC 驱动。模组与依赖版本见 [`gradle.properties`](gradle.properties)。
+首次构建会下载 Gradle 8.10.2、ModDevGradle 2.0.141 和 SQLite JDBC 3.53.2.0 等依赖。产物为 `exporter/build/libs/modpack-rag-exporter-1.3.0.jar`，内含 JDBC 驱动。模组与依赖版本见 [`gradle.properties`](gradle.properties)。
 
 ## 采集与发布
 
