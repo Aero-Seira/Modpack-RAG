@@ -2,28 +2,13 @@
 
 # Modpack-RAG
 
-Modpack-RAG collects a running Minecraft modpack into an immutable SQLite snapshot. Its offline CLI and Agent Skill let players, pack authors and AI agents inspect the recipes that actually loaded, trace an item's sources and uses, and audit changes between exports.
+Modpack-RAG exports a running Minecraft modpack to an immutable SQLite snapshot. Use the dependency-free CLI or Agent Skill offline to inspect loaded recipes, trace item sources, uses and dependencies, and compare snapshots.
 
 | Component | Requirements |
 |---|---|
 | In-game collector | Minecraft 1.21.1, NeoForge, Java 21 |
-| Offline query CLI | Node.js ≥ 24.0.0 with built-in `node:sqlite`. Zero runtime npm dependencies. |
+| Offline query CLI | Node.js ≥ 24.0.0 with built-in `node:sqlite` |
 | Build from source | JDK 21 and pnpm ≥ 9.0.0 in addition to Node.js |
-
-## Zero-API offline mode
-
-An unpacked release and a snapshot are enough to query items, recipes, loot, Data Maps and world generation. Trace dependencies with `tree`, compare items or snapshots, and run batch investigations without an API key or service charges. By default, `similar` uses local lexical matches when unconfigured and also uses structural evidence for item-ID queries.
-
-## Optional semantic recall
-
-For searches across names and languages, choose one provider and set its credential (`OPENAI_API_KEY` or `DASHSCOPE_API_KEY`). From the tool directory, run one of these commands.
-
-```sh
-node tools/semantic/setup-api.mjs --provider openai --output .modpack-rag/semantic.json
-node tools/semantic/setup-api.mjs --provider dashscope --output .modpack-rag/semantic.json
-```
-
-OpenAI-compatible services support embeddings and an optional reranking endpoint. DashScope configures both by default. Add `--no-rerank` for embeddings only. The CLI batches requests, caches results locally and reports usage and estimated cost when pricing is configured. [API configuration](tools/semantic/README.md)
 
 ## Quick start
 
@@ -31,19 +16,20 @@ OpenAI-compatible services support embeddings and an optional reranking endpoint
 2. Copy `exporter/build/libs/modpack-rag-exporter-1.2.0.jar` into the instance's `mods/` directory. Load a world and run `/modpack_rag dump` with permission level 2.
 3. From the modpack directory, bind the published snapshot and query it. Replace `<tool-dir>` with the tool installation path.
 
-   ```text
-   node <tool-dir>/tools/scripts/agent-query.mjs use --snapshot modpack-rag/latest.json
-   node <tool-dir>/tools/scripts/agent-query.mjs find --kind item --id minecraft:iron_ingot
-   node <tool-dir>/tools/scripts/agent-query.mjs sources --id minecraft:iron_ingot
+   ```sh
+   node "<tool-dir>/tools/scripts/agent-query.mjs" use --snapshot modpack-rag/latest.json
+   node "<tool-dir>/tools/scripts/agent-query.mjs" find --kind item --id minecraft:iron_ingot
+   node "<tool-dir>/tools/scripts/agent-query.mjs" sources --id minecraft:iron_ingot
    ```
 
 4. To use the Agent Skill, run `node scripts/install-agent-skill.mjs` from the tool directory. In a new agent session, use `$modpack-rag-query` from the modpack workspace.
 
-The binding pins a specific snapshot. Run `use` again after a new export. Single-player exports include default and effective translations. For a dedicated server snapshot, copy it to a client with the mod and run `/modpack_rag_language <absolute snapshot.sqlite path>` to add translations.
+- After a new export, run `use` again to switch to that snapshot.
+- Single-player exports include default and effective translations. For a dedicated server, copy the snapshot to a client with the mod installed and run `/modpack_rag_language <absolute-path-to-snapshot.sqlite>`.
 
 ## Common commands
 
-Append a command to `node <tool-dir>/tools/scripts/agent-query.mjs`.
+All item, recipe, loot, Data Map and world generation queries work offline, including relationship queries. Append a command to `node "<tool-dir>/tools/scripts/agent-query.mjs"`.
 
 | Task | Command |
 |---|---|
@@ -55,6 +41,17 @@ Append a command to `node <tool-dir>/tools/scripts/agent-query.mjs`.
 | Compare items or find duplicate candidates | `compare --id <id1>,<id2>`, `duplicates --mod <mod-id>` |
 | Compare snapshots | `diff --before <A> --after <B> --detail summary` |
 | Run multiple queries | `batch --input <request.json>` |
+
+## Optional semantic recall
+
+For searches across names and languages, choose one provider and set its credential (`OPENAI_API_KEY` or `DASHSCOPE_API_KEY`). From the tool directory, run one of these commands.
+
+```sh
+node tools/semantic/setup-api.mjs --provider openai --output .modpack-rag/semantic.json
+node tools/semantic/setup-api.mjs --provider dashscope --output .modpack-rag/semantic.json
+```
+
+OpenAI-compatible services can use a separate reranker. DashScope enables reranking by default. Use `--no-rerank` for embeddings only. [API configuration](tools/semantic/README.md)
 
 ## Documentation
 
