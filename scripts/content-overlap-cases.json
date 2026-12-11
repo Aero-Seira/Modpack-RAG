@@ -1,0 +1,13 @@
+{
+  "id": "content-overlap-apple-preserves",
+  "name": "同类物品的多译名、多形态重叠",
+  "name_en": "Same-category overlap across names and forms",
+  "source": {"pack": "样例整合包", "snapshot_uuid": "4c57c6e8-ad7b-4f5a-a8e5-380cf3ca4775", "captured_at": "2026-11-15T13:31:34.693321Z"},
+  "queries": ["苹果酱", "苹果酱及其各种形式"],
+  "profile": "name",
+  "targets": ["bakery:apple_jam", "vintagedelight:apple_sauce_bottle", "vintagedelight:apple_sauce_mason_jar", "vintagedelight:apple_sauce_jar"],
+  "related": [{"id":"brewinandchewin:apple_jelly","role":"related_jelly"},{"id":"vinery:apple_mash","role":"juice_intermediate"}],
+  "same_name_pair": ["vintagedelight:apple_sauce_jar", "vintagedelight:apple_sauce_mason_jar"],
+  "conversion_recipes": ["vintagedelight:jam/apple_sauce_jar", "vintagedelight:jam/apple_sauce_jar_deconstruct"],
+  "assertions": {"all_targets_in_top_20": true, "same_name_ids_remain_distinct": true, "mason_jar_is_food_and_block_item_is_separate": true, "one_mason_jar_matches_three_bottles_with_containers": true}
+}

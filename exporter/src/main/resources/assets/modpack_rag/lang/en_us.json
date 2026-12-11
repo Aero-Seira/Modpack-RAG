@@ -1,0 +1,15 @@
+{
+  "modpack_rag.export.start": "[Modpack-RAG] Starting snapshot export…",
+  "modpack_rag.export.busy": "[Modpack-RAG] An export is already running.",
+  "modpack_rag.export.inventory": "[Modpack-RAG] Reading the game inventory…",
+  "modpack_rag.export.capture": "[Modpack-RAG] Capturing and writing batches…",
+  "modpack_rag.export.commit": "[Modpack-RAG] Committing the snapshot database…",
+  "modpack_rag.export.publish": "[Modpack-RAG] Validating, hashing and publishing the snapshot…",
+  "modpack_rag.export.paused": "[Modpack-RAG] Game paused. Read %s/%s entries, wrote %s rows.",
+  "modpack_rag.export.progress": "[Modpack-RAG] Read %s/%s entries, wrote %s rows.",
+  "modpack_rag.export.supplement_failed": "[Modpack-RAG] Snapshot saved. Language supplement failed: %s",
+  "modpack_rag.export.done": "[Modpack-RAG] Saved %s in %s ms. See timings.json for phase timings.",
+  "modpack_rag.export.failed": "[Modpack-RAG] Export failed during %s: %s",
+  "modpack_rag.language.saved": "[Modpack-RAG] Language supplement saved to %s",
+  "modpack_rag.language.failed": "[Modpack-RAG] Language supplement failed: %s"
+}

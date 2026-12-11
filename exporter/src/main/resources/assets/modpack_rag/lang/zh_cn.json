@@ -1,0 +1,15 @@
+{
+  "modpack_rag.export.start": "[Modpack-RAG] 开始导出快照…",
+  "modpack_rag.export.busy": "[Modpack-RAG] 已有导出在进行中",
+  "modpack_rag.export.inventory": "[Modpack-RAG] 读取游戏清单…",
+  "modpack_rag.export.capture": "[Modpack-RAG] 采集并批量写入…",
+  "modpack_rag.export.commit": "[Modpack-RAG] 提交事务并封库…",
+  "modpack_rag.export.publish": "[Modpack-RAG] 校验、计算摘要并发布…",
+  "modpack_rag.export.paused": "[Modpack-RAG] 游戏已暂停。已读取 %s/%s 项，已写入 %s 行。",
+  "modpack_rag.export.progress": "[Modpack-RAG] 已读取 %s/%s 项，已写入 %s 行。",
+  "modpack_rag.export.supplement_failed": "[Modpack-RAG] 快照已保存。语言补充失败：%s",
+  "modpack_rag.export.done": "[Modpack-RAG] 快照已保存至 %s，耗时 %s 毫秒。各阶段耗时见 timings.json。",
+  "modpack_rag.export.failed": "[Modpack-RAG] 导出失败（%s）：%s",
+  "modpack_rag.language.saved": "[Modpack-RAG] 语言补充已保存至 %s",
+  "modpack_rag.language.failed": "[Modpack-RAG] 语言补充失败：%s"
+}

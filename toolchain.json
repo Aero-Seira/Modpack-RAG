@@ -1,0 +1,10 @@
+{
+  "nodeMin": "24.0.0",
+  "nodeRecommended": "24.22.1",
+  "pnpmMin": "9.0.0",
+  "pnpmRecommended": "9.0.0",
+  "javaMajor": 21,
+  "sqlite": "node:sqlite",
+  "snapshotFormat": "modpack-rag.snapshot",
+  "snapshotVersion": 1
+}

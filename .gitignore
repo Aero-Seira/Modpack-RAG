@@ -1,0 +1,33 @@
+# Local data, scratch and generated artifacts
+.local/
+local-data/
+work/
+outputs/
+logs/
+*.log
+
+# Game snapshots and database sidecars
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# Dependencies and build caches
+node_modules/
+.pnpm-store/
+__pycache__/
+*.pyc
+.gradle/
+build/
+dist/
+out/
+run/
+
+# Local credentials and machine files
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+
+/secrets/

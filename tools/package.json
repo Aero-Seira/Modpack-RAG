@@ -1,0 +1,16 @@
+{
+  "license": "GPL-3.0-only",
+  "name": "@modpack-rag/tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Offline runtime snapshot queries",
+  "scripts": {
+    "build": "pnpm --filter @modpack-rag/snapshot build",
+    "typecheck": "pnpm --filter @modpack-rag/snapshot typecheck",
+    "clean": "node -e \"require('fs').rmSync('packages/snapshot/dist',{recursive:true,force:true})\""
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Modpack-RAG 快照检索"
+  short_description: "使用 API 召回同类与多形态物品，查询运行时配方、来源用途、关系树与内容差异"
+  default_prompt: "使用 $modpack-rag-query 查询指定快照，召回相关物品并依据属性、配方和关系解释内容差异。"

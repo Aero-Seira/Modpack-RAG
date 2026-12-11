@@ -1,0 +1,42 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: pnpm --dir tools install --frozen-lockfile
+      - run: node scripts/verify.mjs --suite synthetic --output .local/validation/release-ci/regression
+      - run: node scripts/package.mjs --output .local/releases/release-ci
+      - name: Hash release assets
+        working-directory: .local/releases/release-ci
+        run: |
+          sha256sum modpack-rag-*.tar.gz > SHA256SUMS
+          (cd ../../../exporter/build/libs && sha256sum modpack-rag-exporter-*.jar) >> SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            exporter/build/libs/modpack-rag-exporter-*.jar
+            .local/releases/release-ci/modpack-rag-*.tar.gz
+            .local/releases/release-ci/SHA256SUMS

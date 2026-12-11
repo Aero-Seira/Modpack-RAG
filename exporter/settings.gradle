@@ -1,0 +1,9 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+
+// Use a locally installed JDK 21; do not provision a toolchain automatically.
+rootProject.name = 'modpack-rag-exporter'

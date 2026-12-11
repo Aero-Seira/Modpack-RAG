@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="GPL-3.0-only"
+[[mods]]
+modId="modpack_rag_validation"
+version="1.0.0"
+displayName="Modpack-RAG validation harness"
+[[dependencies.modpack_rag_validation]]
+modId="modpack_rag"
+type="required"
+versionRange="[1.0.0,)"
+ordering="AFTER"
+side="BOTH"

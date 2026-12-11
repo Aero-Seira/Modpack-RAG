@@ -1,0 +1,10 @@
+[
+  { "group": "api_confirmation", "text": "a tool for catching fish on a line", "targets": ["minecraft:fishing_rod"] },
+  { "group": "api_confirmation", "text": "放在墙上照明、用煤和木棍合成", "targets": ["minecraft:torch"] },
+  { "group": "api_confirmation", "text": "用来存放物品的木制箱子", "targets": ["minecraft:chest"] },
+  { "group": "api_confirmation", "text": "a protective shield held in the off hand", "targets": ["minecraft:shield"] },
+  { "group": "api_confirmation", "text": "可以盛装蘑菇汤的空碗", "targets": ["minecraft:bowl"] },
+  { "group": "api_confirmation", "text": "由海带烧制后得到的食物", "targets": ["minecraft:dried_kelp"] },
+  { "group": "api_confirmation", "text": "用于把旋转动力传给水泵的轴", "targets": ["create:shaft"] },
+  { "group": "api_confirmation", "text": "红色发光的电路信号指示元件", "targets": ["minecraft:redstone_torch"] }
+]

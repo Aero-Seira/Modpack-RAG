@@ -1,0 +1,10 @@
+[
+  { "group": "embedding_confirmation", "text": "能加速树苗和农作物生长的肥料", "targets": ["minecraft:bone_meal"] },
+  { "group": "embedding_confirmation", "text": "总是指向世界出生点的导航工具", "targets": ["minecraft:compass"] },
+  { "group": "embedding_confirmation", "text": "发射弓弩时消耗的尖头弹药", "targets": ["minecraft:arrow"] },
+  { "group": "embedding_confirmation", "text": "能让矿车行驶的铁轨", "targets": ["minecraft:rail"] },
+  { "group": "embedding_confirmation", "text": "黑色的传送门框架方块，用水接触熔岩源获得", "targets": ["minecraft:obsidian"] },
+  { "group": "embedding_confirmation", "text": "an empty container made from three iron ingots", "targets": ["minecraft:bucket"] },
+  { "group": "embedding_confirmation", "text": "a sticky ingredient dropped by green bouncing monsters", "targets": ["minecraft:slime_ball"] },
+  { "group": "embedding_confirmation", "text": "用来改变旋转传动方向的齿轮箱", "targets": ["create:gearbox", "create:vertical_gearbox"] }
+]

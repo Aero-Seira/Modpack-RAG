@@ -1,0 +1,13 @@
+{
+  "license": "GPL-3.0-only",
+  "name": "@modpack-rag/exporter",
+  "version": "0.2.0",
+  "private": true,
+  "description": "NeoForge runtime data exporter for Modpack-RAG.",
+  "scripts": {
+    "gradle": "node ../scripts/run-gradle.mjs .",
+    "exporter:build": "node ../scripts/run-gradle.mjs . build",
+    "exporter:compile": "node ../scripts/run-gradle.mjs . compileJava",
+    "exporter:clean": "node ../scripts/run-gradle.mjs . clean"
+  }
+}
